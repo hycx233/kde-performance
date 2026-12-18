@@ -1,0 +1,11 @@
+{
+    "KPackageStructure": "KSysguard/SensorFace",
+    "KPlugin": {
+        "Id": "local.performance",
+        "Name": "设备性能",
+        "License": "GPL-3.0-or-later",
+        "Icon": "office-chart-line",
+        "Version": "0.1"
+    },
+    "X-KDE-ParentApp": "org.kde.plasmashell"
+}

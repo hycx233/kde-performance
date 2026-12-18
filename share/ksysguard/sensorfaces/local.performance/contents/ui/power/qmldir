@@ -1,0 +1,3 @@
+module LocalPower
+plugin localpower
+typeinfo localpower.qmltypes
