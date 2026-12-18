@@ -36,7 +36,7 @@ ColumnLayout {
         Type {
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignRight
-            text: history.mode ? (width > 164 ? "充电为正，放电为负  ·  W" : "W") : "%"
+            text: history.mode ? "充电为正，放电为负" : ""
             font.pixelSize: 13
             color: palette.windowText
         }

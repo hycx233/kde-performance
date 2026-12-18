@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import "ByteRate.js" as ByteRate
 
 Item {
     id: plot
@@ -10,6 +11,8 @@ Item {
     property bool axes: false
     property bool compact: false
     property string unit: "%"
+    readonly property int rateLevel: unit === "B/s" ? ByteRate.level(high) : 0
+    readonly property string tickSuffix: unit === "%" ? "%" : " " + (unit === "B/s" ? ByteRate.units[rateLevel] : unit)
     property int span: 60
     readonly property bool daily: span === 86400
     property bool bridgeGaps: false
@@ -24,12 +27,13 @@ Item {
     readonly property color surface: Qt.tint(palette.window,Qt.alpha(palette.base,0.55))
     readonly property color gridColor: Qt.alpha(palette.windowText,0.075)
     function label(v) {
-        return Number(v.toFixed(2)).toString() + (unit === "%" ? "%" : "")
+        return Number((v / 1024 ** rateLevel).toFixed(2)).toString() + tickSuffix
     }
     function valueText(point, value, small=false) {
+        if (unit === "B/s") return ByteRate.format(value)
         if (point[4] > 0)
             return (point[4]*value/100).toFixed(small ? 1 : 2)+" GiB · "+value.toFixed(1)+"%"
-        return value.toFixed(small ? 1 : digits)+(unit === "%" ? "%" : " "+unit)
+        return value.toFixed(small ? 1 : digits) + tickSuffix
     }
     function bandText(point, index, small=false) {
         const edges = point?.[3]
@@ -182,23 +186,27 @@ Item {
             border.color: Qt.alpha(plot.tint,0.44)
             radius: frame.rounding
         }
-        Repeater {
-            model: plot.axes ? plot.ticks + 1 : 0
-            delegate: Type {
-                required property int index
-                readonly property real tickY: frame.height * index / plot.ticks
-                x: 9
-                y: Math.round(Math.max(4, Math.min(frame.height - height - 4, tickY - height/2)))
-                text: plot.label(plot.high - plot.delta * index / plot.ticks)
-                font.pixelSize: 12
-                color: palette.windowText
-                style: Text.Outline
-                styleColor: Qt.alpha(plot.surface,0.88)
-                readonly property bool coversPoint: frame.nearest !== null
-                    && frame.px(frame.nearest[0]) < x + width + 6
-                    && Math.abs(frame.py(frame.nearest[1]) - y - height/2) < height/2 + 5
-                visible: !coversPoint && frame.height >= 2*height + 10
-                         && (index === 0 || index === plot.ticks || frame.height >= 3*height + 14)
+        Item {
+            id: tickLabels
+            implicitWidth: childrenRect.width
+            x: 9
+            Repeater {
+                model: plot.axes ? plot.ticks + 1 : 0
+                delegate: Type {
+                    required property int index
+                    readonly property real tickY: frame.height * index / plot.ticks
+                    y: Math.round(Math.max(4, Math.min(frame.height - height - 4, tickY - height/2)))
+                    text: plot.label(plot.high - plot.delta * index / plot.ticks)
+                    font.pixelSize: 12
+                    color: palette.windowText
+                    style: Text.Outline
+                    styleColor: Qt.alpha(plot.surface,0.88)
+                    readonly property bool coversPoint: frame.nearest !== null
+                        && frame.px(frame.nearest[0]) < tickLabels.x + width + 6
+                        && Math.abs(frame.py(frame.nearest[1]) - y - height/2) < height/2 + 5
+                    visible: !coversPoint && frame.height >= 2*height + 10
+                             && (index === 0 || index === plot.ticks || frame.height >= 3*height + 14)
+                }
             }
         }
         HoverHandler {
@@ -246,7 +254,9 @@ Item {
                 id: hoverBox
                 readonly property bool shortPlot: frame.height < 116 && plot.bands.length === 4
                 readonly property bool memory: !!crosshair.edges && frame.nearest[4]>0
-                x: Math.max(3, crosshair.cx+width+14 > frame.width ? crosshair.cx-width-10 : crosshair.cx+10)
+                readonly property real leftLimit: plot.axes ? tickLabels.x + tickLabels.width + 6 : 3
+                x: Math.max(3, crosshair.cx+width+14 > frame.width ? crosshair.cx-width-10
+                            : Math.max(leftLimit, crosshair.cx+10))
                 y: height+12 > frame.height ? (frame.height-height)/2
                    : crosshair.cy > frame.height/2 ? 6 : frame.height - height - 6
                 width: content.width+18

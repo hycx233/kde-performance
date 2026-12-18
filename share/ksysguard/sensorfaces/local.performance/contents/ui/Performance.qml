@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls as Controls
+import "ByteRate.js" as ByteRate
 import "power" as Power
 import org.kde.ksysguard.sensors as Sensors
 
@@ -120,7 +121,7 @@ Rectangle {
         const defs = {
             cpu:["使用率","%",100], freq:["平均频率","GHz",5,1000], temp:["CPU 核心平均温度","°C",100],
             mem:["内存占用","%",100], swap:["交换空间占用","%",100],
-            read:["读取速度","MiB/s",0,1048576], write:["写入速度","MiB/s",0,1048576],
+            read:["读取速度","B/s",0], write:["写入速度","B/s",0],
             gpu:["显卡使用率","%",100], gpuClock:["核心频率","GHz",2.5,1000],
             gpuShared:["共享显存","GiB",0,1073741824], uncorePower:["核显功耗","W",0],
             charge:["剩余电量","%",100], rate:["充放电功率","W",0],
@@ -130,8 +131,8 @@ Rectangle {
         }
         for (const d of devices) {
             if (d[5]) {
-                defs[d[3]]=["接收速度","KiB/s",0,1024]
-                defs[d[4]]=["发送速度","KiB/s",0,1024]
+                defs[d[3]]=["接收速度","B/s",0]
+                defs[d[4]]=["发送速度","B/s",0]
             }
         }
         return defs
@@ -184,6 +185,7 @@ Rectangle {
         if (fixed) return fixed
         let max=0
         for (const p of history[key] || []) max=Math.max(max,Math.abs(p[1]))
+        if (metrics[key][1]==="B/s") return ByteRate.ceiling(max)
         if (key==="fan") return Math.max(1000,Math.ceil(max/1000)*1000)
         if (metrics[key][1]==="W") return Math.max(10,Math.ceil(max/10)*10)
         return Math.pow(2,Math.ceil(Math.log2(Math.max(1,max))))
@@ -202,9 +204,7 @@ Rectangle {
         return num(k," "+["B","KiB","MiB","GiB","TiB"][level],level ? 1 : 0,1024**level)
     }
     function speed(k) {
-        if (!(k in current)) return "—"
-        const n=current[k]
-        return n>=1048576 ? num(k," MiB/s",1,1048576) : n>=1024 ? num(k," KiB/s",1,1024) : num(k," B/s")
+        return k in current ? ByteRate.format(current[k]) : "—"
     }
     function duration() {
         if (!("uptime" in current)) return "—"
@@ -553,8 +553,7 @@ Rectangle {
                         Layout.preferredHeight:30
                         Type {
                             Layout.fillWidth:true
-                            text: section.def[0] + (section.def[1] === "%" ? "" : "（" + section.def[1] + "）")
-                                  + (width < 210 ? "" : " · 最近 1 分钟")
+                            text: section.def[0] + (width < 210 ? "" : " · 最近 1 分钟")
                             font.pixelSize:14
                         }
                         Row {
@@ -603,6 +602,7 @@ Rectangle {
                             text: {
                                 if (section.stackPoint) return trace.valueText(section.stackPoint,section.stackPoint[1])
                                 if (!(section.key in view.current)) return "—"
+                                if (section.def[1]==="B/s") return view.speed(section.key)
                                 if (section.def[1]==="W") return view.watts(section.key)
                                 const data = view.history[section.key]
                                 if (!data || !data.length) return "—"
